@@ -42,7 +42,7 @@ html { scrollbar-gutter: stable; }
 .theatre-stamp svg { width: 100%; height: 100%; overflow: visible; }
 .is-closing .theatre-stamp { display: grid; place-items: center; font-size: clamp(13px,2vw,23px); line-height: 1.9; letter-spacing: .08em; }
 .theatre-rules { width: 55%; height: 42px; margin-top: 20px; background: repeating-linear-gradient(transparent 0 13px,#6b7a5b33 13px 14px); }
-.theatre-ribbon { position: absolute; top: -5px; left: 53%; width: 25px; height: 115%; background: #ad705c; transform-origin: top; clip-path: polygon(0 0,100% 0,100% 100%,50% 96%,0 100%); box-shadow: 4px 4px 0 #584f3920; }
+.theatre-ribbon { position: absolute; top: -5px; left: 53%; width: 25px; height: 115%; background: var(--cloth); transform-origin: top; clip-path: polygon(0 0,100% 0,100% 100%,50% 96%,0 100%); box-shadow: 4px 4px 0 #584f3920; }
 .theatre-ghost { position: absolute !important; margin: 0 !important; pointer-events: none; will-change: transform,opacity; }
 .theatre-note { transition: none !important; z-index: 4; box-shadow: 9px 18px 20px #304d4426; transform-origin: 50% 85%; }
 .theatre-note svg { transform-origin: center; }

@@ -25,6 +25,9 @@ for (const row of searchable) {
   assert.equal(normalize(row.text), normalize(raw), 'Full-text index must contain the original Markdown');
 }
 for(const match of html.matchAll(/(?:src|href)="(assets\/[^"#]+)"/g))await exists('/'+match[1]);
+for (const file of ['bookplate-frontend.webp', 'bookplate-learning.webp', 'bookplate-design.webp', 'bookmark-weave.webp', 'marker-ink.png']) {
+  await exists('/assets/materials/' + file);
+}
 const visible=html.replace(/<[^>]*>/g,'');assert(!/zone\s*2022/i.test(visible),'Old display name remains');assert(html.includes('<title>Lynn'));
 assert(!(await read('notes-index.json')).includes('{%'),'Liquid was not rendered');
 console.log(`PASS: ${index.length} documents, relative links, local assets, rendered index and Lynn branding.`);

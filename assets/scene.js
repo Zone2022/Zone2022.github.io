@@ -38,21 +38,24 @@
          varying vec2 vUv;
          uniform highp mat4 model;
          uniform vec3 color;
-         uniform bool useTexture;
+         uniform int material;
          uniform sampler2D cover;
          uniform sampler2D paperRelief;
+         uniform sampler2D weave;
          void main() {
            vec3 light = normalize(vec3(-.5, .8, 1.));
            vec3 surface = normalize(n);
            vec3 base = color;
            float ink = 1.;
-           if (useTexture) {
+           if (material == 1) {
              base = texture2D(cover, vUv).rgb;
              vec3 fibre = texture2D(paperRelief, vUv * vec2(1.8, 2.4)).rgb;
              vec2 slope = fibre.rg * 2. - 1.;
              vec3 normal = normalize(surface + mat3(model) * vec3(slope, 0.) * 1.4);
              float relief = dot(normal, light) - dot(surface, light);
              ink += clamp(relief * (1.1 - .45 * fibre.b), -.22, .18);
+           } else if (material == 2) {
+             base = texture2D(weave, vUv * vec2(.7, 1.25)).rgb;
            }
            float diffuse = dot(surface, light);
            float band = diffuse > .65 ? 1. : diffuse > .1 ? .82 : .60;
@@ -68,7 +71,7 @@
     ["position", "normal", "uv"].forEach(
       (x) => (loc[x] = gl.getAttribLocation(program, x)),
     );
-    ["model", "projection", "color", "useTexture"].forEach(
+    ["model", "projection", "color", "material"].forEach(
       (x) => (loc[x] = gl.getUniformLocation(program, x)),
     );
     const texCanvas = document.createElement("canvas");
@@ -112,28 +115,33 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     // RG stores the paper's tangent-space slope, B the roughness. A neutral
     // texel allows the first frame to draw before the material arrives.
-    const reliefTexture = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, reliefTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-      new Uint8Array([128, 128, 255, 255]));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.uniform1i(gl.getUniformLocation(program, "paperRelief"), 1);
-    gl.activeTexture(gl.TEXTURE0);
-    const reliefImage = new Image();
-    reliefImage.onload = () => {
-      if (gl.isContextLost()) return;
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, reliefTexture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, reliefImage);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    function loadMaterial(sampler, unit, filename, placeholder) {
+      const texture = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array([...placeholder, 255]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.uniform1i(gl.getUniformLocation(program, sampler), unit);
       gl.activeTexture(gl.TEXTURE0);
-      schedule();
-    };
-    reliefImage.src = "assets/materials/cover-relief.webp";
+      const image = new Image();
+      image.onload = () => {
+        if (gl.isContextLost()) return;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.activeTexture(gl.TEXTURE0);
+        schedule();
+      };
+      image.src = "assets/materials/" + filename;
+    }
+    loadMaterial("paperRelief", 1, "cover-relief.webp", [128, 128, 255]);
+    loadMaterial("weave", 2, "bookmark-weave.webp", [173, 112, 92]);
     const parts = [];
-    function box(x, y, z, w, h, d, color, textured = false) {
+    const solid = 0, coverFace = 1, cloth = 2;
+    function box(x, y, z, w, h, d, color, material = solid) {
       const X = w / 2,
         Y = h / 2,
         Z = d / 2;
@@ -195,7 +203,7 @@
         let buffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-        parts.push({ buffer, color, texture: textured && fi === 0 });
+        parts.push({ buffer, color, material: fi === 0 || (fi === 1 && material === cloth) ? material : solid });
       });
     }
     const ink = [0.1, 0.13, 0.2],
@@ -207,12 +215,12 @@
     for (let i = 0; i < 5; i++)
       box(0.04, 0, -0.025 + i * 0.052, 2.5, 3.34, 0.009, [0.69, 0.69, 0.64]);
     box(0, 0, 0.265, 2.67, 3.55, 0.09, ink);
-    box(0, 0, 0.32, 2.62, 3.5, 0.045, blue, true);
+    box(0, 0, 0.32, 2.62, 3.5, 0.045, blue, coverFace);
     box(-1.25, 0, 0.04, 0.18, 3.55, 0.63, ink);
     box(-1.25, 0, 0.07, 0.15, 3.5, 0.63, blue);
     box(0.96, 0, 0.375, 0.07, 3.5, 0.035, ink);
     box(1.01, 0, 0.377, 0.055, 3.5, 0.04, [0.9, 0.73, 0.26]);
-    box(0.5, -1.91, 0.12, 0.24, 0.36, 0.025, [0.91, 0.39, 0.29]);
+    box(0.5, -1.91, 0.12, 0.24, 0.36, 0.025, [0.60, 0.33, 0.26], cloth);
     // A pencil with flat bands, modeled beside the book.
     box(1.78, 0.03, 0.15, 0.16, 3.13, 0.16, ink);
     box(1.78, 0.07, 0.17, 0.13, 2.94, 0.13, [0.94, 0.76, 0.25]);
@@ -364,7 +372,7 @@
           gl.vertexAttribPointer(loc[name], size, gl.FLOAT, false, 32, offset);
         });
         gl.uniform3fv(loc.color, p.color);
-        gl.uniform1i(loc.useTexture, p.texture ? 1 : 0);
+        gl.uniform1i(loc.material, p.material);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       });
       if (

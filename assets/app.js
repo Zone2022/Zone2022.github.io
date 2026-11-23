@@ -69,14 +69,12 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => target.classList.remove("visible"), 2500);
   }
-  const illustrations = [
-    '<path d="m40 32 74-10 15 79-74 10z" fill="#f9f5e8"/><path d="m40 32-8 7 15 79 8-7M47 65l19-3m-17 13 44-6m-42 17 53-8"/><path d="m77 35 34-5 5 28-34 5z" fill="#edc84e"/><path d="m105 88 13-2 14 22-12 2z" fill="#2e43ae"/>',
-    '<path d="m25 44 83-16 27 24-82 17z" fill="#f9f5e8"/><path d="m25 44 28 25v49L25 92z" fill="#afb8cf"/><path d="m53 69 82-17v49l-82 17z" fill="#2e43ae"/><path d="m66 87 56-12m-56 23 36-8" stroke="#f9f5e8"/><path d="m46 40 29 26m-6-31 29 26"/>',
-    '<path d="m27 40 96-7 7 66-97 7z" fill="#f9f5e8"/><path d="m27 40 6 66 8 5 97-7-8-5" fill="#2e43ae"/><path d="m37 57 79-6"/><path d="m49 69-8 9 9 7m49-20 10 7-9 9m-26-17-8 24" stroke="#2e43ae"/><circle cx="38" cy="47" r="2" fill="#edc84e"/>',
-    '<path d="m42 30 76 12-13 76-76-12z" fill="#f9f5e8"/><path d="m42 30-7 5-13 76 83 14v-7" fill="#2e43ae"/><circle cx="74" cy="68" r="20" fill="#edc84e"/><path d="m57 92 32 5m-26-23 10 10 23-24"/>',
-  ];
-  function icon(i) {
-    return `<svg viewBox="0 0 160 140" fill="none" stroke="#252823" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${illustrations[i % illustrations.length]}</svg>`;
+  const bookplates = new Map([
+    ["前端实验", "frontend"], ["学习方法", "learning"], ["设计观察", "design"],
+  ]);
+  function coverArt(theme) {
+    if (theme) return `<img class="bookplate" width="512" height="512" src="assets/materials/bookplate-${theme}.webp" alt="">`;
+    return '<svg viewBox="0 0 160 140" fill="none" stroke="#252823" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m40 32 74-10 15 79-74 10z" fill="#f9f5e8"/><path d="m40 32-8 7 15 79 8-7M47 65l19-3m-17 13 44-6m-42 17 53-8"/><path d="m77 35 34-5 5 28-34 5z" fill="#edc84e"/><path d="m105 88 13-2 14 22-12 2z" fill="#2e43ae"/></svg>';
   }
   let archiveReady = false;
   let searchText = new Map();
@@ -87,6 +85,70 @@
     if (reader.open) $("toc-details").open = !compactReader.matches;
   });
   const status = $("archive-status");
+  const bookmarkButton = $("bookmark-note");
+  const bookmarks = new Map();
+  const bookmarkPrefix = "lynn:bookmark:v1:";
+  function bookmarkFor(path) {
+    if (!bookmarks.has(path)) {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(bookmarkPrefix + path)); } catch {}
+      bookmarks.set(path, Number.isFinite(saved?.ratio) ? saved : null);
+    }
+    return bookmarks.get(path);
+  }
+  function syncBookmarkButton() {
+    const pinned = Boolean(active && bookmarkFor(active.path));
+    bookmarkButton.setAttribute("aria-pressed", String(pinned));
+    bookmarkButton.textContent = pinned ? "取下书签" : "夹上书签";
+    bookmarkButton.title = pinned ? "移除这篇手记的阅读位置" : "记住当前阅读位置";
+  }
+
+  // Use the same visible text for the shelf snippet and the reader's landing
+  // point. Inline Markdown can split a single word across multiple text nodes.
+  function textBlocks(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const blocks = [];
+    let last;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest("button, [hidden], style, script")) continue;
+      const block = node.parentElement?.closest("p, li, h1, h2, h3, h4, h5, h6, pre, td, th, dt, dd, figcaption, blockquote, div") || root;
+      if (last?.element !== block) {
+        last = {element: block, text: "", nodes: []};
+        blocks.push(last);
+      }
+      last.nodes.push(node);
+      last.text += node.data;
+    }
+    return blocks.filter(block => block.text.trim());
+  }
+  function articleHTML(md) {
+    return DOMPurify.sanitize(marked.parse(md), {
+      FORBID_TAGS: ["style", "form", "iframe"], FORBID_ATTR: ["style"],
+    });
+  }
+  function queryPattern(value) {
+    const terms = value.trim().split(/\s+/).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return value.trim() ? new RegExp(terms.join("\\s+"), "giu") : null;
+  }
+  function markedLabel(label, pattern) {
+    if (!pattern) return esc(label);
+    let html = "", end = 0;
+    for (const hit of label.matchAll(pattern)) {
+      html += esc(label.slice(end, hit.index)) + '<mark class="ink-hit">' + esc(hit[0]) + '</mark>';
+      end = hit.index + hit[0].length;
+    }
+    return html + esc(label.slice(end));
+  }
+  function excerptFor(note, pattern) {
+    if (!pattern) return note.excerpt;
+    const line = searchText.get(note.path)?.find(text => text.trim() !== note.title && text.search(pattern) >= 0);
+    if (!line) return note.excerpt;
+    const hit = line.matchAll(pattern).next().value;
+    const start = Math.max(0, hit.index - 10);
+    const end = hit.index + hit[0].length + 34;
+    return (start ? "…" : "") + line.slice(start, end).trim() + (end < line.length ? "…" : "");
+  }
 
   async function fetchIndex(path) {
     const response = await fetch(path, { signal: AbortSignal.timeout(15000) });
@@ -100,7 +162,18 @@
     searchState = "loading";
     try {
       const rows = await fetchIndex("archive-search.json");
-      searchText = new Map(rows.map(row => [row.path, row.text.toLocaleLowerCase()]));
+      const template = document.createElement("template");
+      const index = new Map();
+      let sliceStart = performance.now();
+      for (const row of rows) {
+        template.innerHTML = articleHTML(row.text);
+        index.set(row.path, textBlocks(template.content).map(block => block.text));
+        if (performance.now() - sliceStart > 12) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          sliceStart = performance.now();
+        }
+      }
+      searchText = index;
       searchState = "ready";
     } catch {
       searchState = "error";
@@ -108,26 +181,29 @@
     render();
   }
 
-  function card(n) {
+  function card(n, pattern) {
+    const theme = bookplates.get(n.category.split(" / ")[0]);
+    const pinned = Boolean(bookmarkFor(n.path));
     return `<li><button class="note" type="button" data-path="${esc(n.path)}">
-      <span class="note-cover" aria-hidden="true">${icon(n.index)}</span>
-      <span class="note-body"><span class="note-title">${esc(n.title)}</span>
-      <span class="note-excerpt">${esc(n.excerpt)}</span>
-      <span class="note-bottom"><span class="note-category">${esc(n.category)}</span>
+      <span class="note-cover" data-theme="${theme || "plain"}" aria-hidden="true">${coverArt(theme)}${pinned ? '<i class="card-ribbon"></i>' : ""}</span>
+      <span class="note-body"><span class="note-title">${markedLabel(n.title, pattern)}</span>
+      <span class="note-excerpt">${markedLabel(excerptFor(n, pattern), pattern)}</span>
+      <span class="note-bottom"><span class="note-category">${markedLabel(n.category, pattern)}</span>
+      ${pinned ? '<span class="sr-only">已夹书签</span>' : ""}
       <span>约 ${n.minutes} 分钟${n.sample ? " · 示例" : ""}</span></span></span>
     </button></li>`;
   }
 
   function render() {
     if (!archiveReady) return;
-    const query = search.value.trim().toLocaleLowerCase();
+    const query = search.value.trim(), pattern = queryPattern(query);
     if (query && searchState === "idle") loadSearch();
     const visible = notes.filter(note =>
       (!category.value || note.category === category.value) &&
-      (`${note.title} ${note.category} ${note.excerpt}`.toLocaleLowerCase().includes(query) ||
-        searchText.get(note.path)?.includes(query)));
+      (!pattern || [note.title, note.category, note.excerpt].some(text => text.search(pattern) >= 0) ||
+        searchText.get(note.path)?.some(text => text.search(pattern) >= 0)));
     const focusedPath = document.activeElement?.closest("#notes [data-path]")?.dataset.path;
-    list.innerHTML = visible.map(card).join("");
+    list.innerHTML = visible.map(note => card(note, pattern)).join("");
     if (focusedPath) list.querySelector(`[data-path="${CSS.escape(focusedPath)}"]`)?.focus({preventScroll:true});
     $("count").textContent = `${visible.length} / ${notes.length} 篇手记`;
     $("archive-total").textContent = `${notes.length} 篇记录`;
@@ -162,10 +238,94 @@
       .querySelector(".reader-progress")
       .setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
   }
-  async function show(note, source = null) {
+  function markArticle(pattern, title) {
+    let first, firstBody;
+    for (const block of textBlocks(content)) {
+      const hits = [...block.text.matchAll(pattern)];
+      if (!hits.length) continue;
+      let offset = 0, cursor = 0;
+      for (const node of block.nodes) {
+        const text = node.data, limit = offset + text.length;
+        const fragment = document.createDocumentFragment();
+        let used = 0;
+        while (cursor < hits.length && hits[cursor].index < limit) {
+          const hit = hits[cursor], end = hit.index + hit[0].length;
+          const from = Math.max(0, hit.index - offset), to = Math.min(text.length, end - offset);
+          fragment.append(text.slice(used, from));
+          const mark = document.createElement("mark");
+          mark.className = "ink-hit";
+          mark.textContent = text.slice(from, to);
+          fragment.append(mark);
+          first ||= mark;
+          if (block.text.trim() !== title) firstBody ||= mark;
+          used = to;
+          if (end > limit) break;
+          cursor++;
+        }
+        if (used) {
+          fragment.append(text.slice(used));
+          node.replaceWith(fragment);
+        }
+        offset = limit;
+      }
+    }
+    return firstBody || first;
+  }
+  // Layout offsets stay stable while the opening sheet is scaled/rotated.
+  function readerTop(element) {
+    let top = 0;
+    for (let el = element; el && el !== scroller; el = el.offsetParent) top += el.offsetTop;
+    return top;
+  }
+  function bookmarkPosition() {
+    const y = scroller.scrollTop, max = scroller.scrollHeight - scroller.clientHeight;
+    const ratio = max > 0 ? y / max : 0;
+    const blocks = [...content.children];
+    const index = blocks.findLastIndex(el => readerTop(el) <= y + 1);
+    if (index < 0 || y >= readerTop(content) + content.offsetHeight || ratio >= .999) return {ratio};
+    const el = blocks[index];
+    return {ratio, index, text: el.textContent.trim().slice(0, 120),
+      fraction: (y - readerTop(el)) / Math.max(1, el.offsetHeight)};
+  }
+  function restoreBookmark(saved) {
+    let top = saved.ratio * (scroller.scrollHeight - scroller.clientHeight);
+    if (Number.isInteger(saved.index) && Number.isFinite(saved.fraction)) {
+      const blocks = [...content.children];
+      let el = blocks[saved.index];
+      const matches = block => block?.textContent.trim().slice(0, 120) === saved.text;
+      if (!matches(el)) el = blocks.find(matches);
+      if (el) top = readerTop(el) + el.offsetHeight * saved.fraction;
+    }
+    scroller.scrollTo({top, behavior: "instant"});
+  }
+  bookmarkButton.addEventListener("click", () => {
+    if (!active || bookmarkButton.disabled) return;
+    const path = active.path, key = bookmarkPrefix + path;
+    const saved = bookmarkFor(path) ? null : bookmarkPosition();
+    bookmarks.set(path, saved);
+    let message = saved ? "已夹好书签，下次从这里继续。" : "已取下书签。";
+    try {
+      if (saved) localStorage.setItem(key, JSON.stringify(saved));
+      else localStorage.removeItem(key);
+    } catch {
+      message = "浏览器存储不可用，本次更改仅在当前页面有效。";
+    }
+    syncBookmarkButton();
+    render();
+    toast(message);
+  });
+  window.addEventListener("storage", event => {
+    if (event.key !== null && !event.key.startsWith(bookmarkPrefix)) return;
+    bookmarks.clear();
+    syncBookmarkButton();
+    render();
+  });
+  async function show(note, source = null, query = "") {
     if (closing) return;
     const id = ++request;
     active = note;
+    bookmarkButton.disabled = true;
+    syncBookmarkButton();
     trigger = source || trigger;
     pageTurn?.skipTransition();
     const alreadyOpen = reader.open;
@@ -206,10 +366,7 @@
     try {
       const md = await fetchNote(note);
       if (id !== request || !reader.open) return;
-      const html = DOMPurify.sanitize(marked.parse(md), {
-        FORBID_TAGS: ["style", "form", "iframe"],
-        FORBID_ATTR: ["style"],
-      });
+      const html = articleHTML(md);
       const replaceArticle = () => {
         if (id !== request || !reader.open) return;
         setHeading();
@@ -340,6 +497,13 @@
       content.querySelectorAll("h2,h3").forEach((h) => observer.observe(h));
       $("toc-details").hidden = !$("toc").childElementCount;
       content.setAttribute("aria-busy", "false");
+      const pattern = queryPattern(query);
+      const hit = pattern && markArticle(pattern, note.title);
+      const saved = bookmarkFor(note.path);
+      if (hit) {
+        scroller.scrollTo({top: readerTop(hit) - scroller.clientHeight * .22, behavior: "instant"});
+      } else if (saved) restoreBookmark(saved);
+      bookmarkButton.disabled = false;
       requestAnimationFrame(syncProgress);
     } catch (error) {
       if (id !== request || !reader.open) return;
@@ -358,12 +522,12 @@
       b.textContent = "重新加载";
       b.onclick = () => {
         cache.delete(note.path);
-        show(note);
+        show(note, source, query);
       };
       content.append(p, b);
     }
   }
-  function navigate(note, source) {
+  function navigate(note, source, query = "") {
     if (reader.open) {
       history.replaceState(
         history.state,
@@ -378,7 +542,7 @@
       );
       pushed = true;
     }
-    show(note, source);
+    show(note, source, query);
   }
   async function hide() {
     if (!reader.open || closing) return;
@@ -406,9 +570,13 @@
     document.title = "Lynn — 好奇心手记";
     const origin = trigger?.isConnected ? trigger : list.querySelector(`[data-path="${CSS.escape(trigger?.dataset.path || "")}"]`);
     (origin || search).focus({ preventScroll: true });
-    if (!document.body.classList.contains('theatre-ready') || document.body.dataset.scene === 'notes') {
-      scrollTo({ top: readingScroll, behavior: 'instant' });
-    }
+    // The scene nav returns to normal flow in its dialog mutation observer.
+    // Restore after that change so positions near the foot of the shelf fit.
+    queueMicrotask(() => {
+      if (!reader.open && (!document.body.classList.contains('theatre-ready') || document.body.dataset.scene === 'notes')) {
+        scrollTo({ top: readingScroll, behavior: 'instant' });
+      }
+    });
   }
   function route() {
     if (!archiveReady) return;
@@ -439,7 +607,7 @@
     const b = e.target.closest("[data-path]");
     if (b) {
       const n = notes.find((n) => n.path === b.dataset.path);
-      if (n) navigate(n, b);
+      if (n) navigate(n, b, search.value);
     }
   });
   status.addEventListener("click", (e) => {
@@ -507,7 +675,7 @@
     }, 220);
     try {
       const rows = await fetchIndex("archive-index.json");
-      notes = rows.map((row, index) => ({ ...row, index, url: new URL(row.path, location.href).href }))
+      notes = rows.map(row => ({ ...row, url: new URL(row.path, location.href).href }))
         .sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
       archiveReady = true;
       category.innerHTML = '<option value="">全部主题</option>';

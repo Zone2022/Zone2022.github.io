@@ -172,7 +172,7 @@
           { opacity: 1, transform: `translate(${dx * .22}px,35px) rotate(${(i - 1.5) * 5}deg) scale(.94)`, offset: .65 },
           { opacity: 1, transform: 'translate(0,0) rotate(0) scale(1)' }
         ], 1000, i * 100);
-        const icon = el.querySelector('svg');
+        const icon = el.querySelector('.note-cover :is(svg, .bookplate)');
         if (icon) animate(icon, [{ opacity: 0, transform: 'translateY(-38px) rotate(-12deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0)' }], 650, 220 + i * 100);
       });
     } else if (target === 'tail') {
