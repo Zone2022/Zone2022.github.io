@@ -655,8 +655,7 @@
   document.addEventListener("keydown", (e) => {
     if (
       e.key === "/" &&
-      !reader.open &&
-      !document.getElementById("entrance")?.open &&
+      !document.querySelector("dialog[open]") &&
       !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) &&
       !document.activeElement.isContentEditable
     ) {

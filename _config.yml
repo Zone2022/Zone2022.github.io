@@ -1,5 +1,7 @@
 plugins:
   - jekyll-optional-front-matter
+# Public URL of the deployed chat relay. Local previews use the loopback relay.
+chat_endpoint: ""
 whitelist:
   - jekyll-optional-front-matter
 kramdown:
@@ -19,6 +21,7 @@ include:
   - notes/**/*.md
   - notes/*.md
 exclude:
+  - _chat
   - README.md
   - Gemfile
   - Gemfile.lock

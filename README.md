@@ -18,6 +18,16 @@ Jekyll 构建时生成轻量书架索引和独立的全文索引。打开书架�
 
 ## 交互与视觉
 
+顶部的「与神对话」打开聊天手记。输入问题后按 Enter 发送，Shift + Enter 换行。回信按标点停顿，「直接显示」可以跳过打字效果，「停止生成」把回信停在读到的位置。合上手记可在本页继续聊，刷新清空本地对话。
+
+### 站主配置聊天服务
+
+GitHub Pages 托管静态页面。聊天使用独立的流式转发服务，读取站主配置的密钥，调用费用计入站主账户。服务只转发本次请求中的上下文，无需数据库。
+
+- **本地预览**　在 `_chat/` 复制 `.dev.vars.example` 为 `.dev.vars`，填入 `DEEPSEEK_API_KEY`。在项目根目录用 Node.js 22.9+ 执行 `node _chat/local.mjs`，另开终端按下方「本地预览」启动 Jekyll。重启转发服务即可应用密钥变更。私有配置已加入 Git 忽略和 Jekyll 构建排除范围。
+- **GitHub Pages 上线**　在 `_chat/` 目录使用 Wrangler 4.36+ 登录自己的 Cloudflare 账户，执行 `npx wrangler deploy`，再用 `npx wrangler secret put DEEPSEEK_API_KEY` 录入密钥。将 Worker 的实际 HTTPS 地址加上 `/api/chat`，填入项目根目录 `_config.yml` 的 `chat_endpoint` 后重新发布 Pages。该字段只填写公开服务地址。[Cloudflare 密钥配置](https://developers.cloudflare.com/workers/configuration/secrets/)
+- **站点域名**　线上允许的来源写在 `_chat/wrangler.toml`。更换域名时同步更新 `ALLOWED_ORIGINS` 并重新部署 Worker。转发服务限制输入长度、每次回复长度和单个来源 IP 的请求频率。
+
 - WebGL 三维笔记本，分段光照形成三渲二风格；支持鼠标、拖动和“转动看看”按钮。不支持 WebGL 时显示 CSS 笔记本。
 - 纸张颗粒、轮廓和硬边投影；卡片展开为阅读页，关闭时恢复原卡片焦点。
 - 搜索结果摘出命中词附近的原文。打开结果可直接读到对应段落，纸黄色笔迹标出命中词。

@@ -1,0 +1,114 @@
+/* The flight sits between the printed orbit and the live WebGL cover. */
+.desk-air {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(100% - 44px);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.desk-air-trace {
+  stroke: var(--blue);
+  stroke-width: 1.6;
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+  opacity: .42;
+  fill: none;
+}
+.desk-plane {
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.desk-plane-face { fill: var(--sheet); }
+.desk-plane-fold { fill: #c4cce4; stroke-width: 1.25; }
+.desk-plane-keel { fill: var(--blue); stroke-width: 1.25; }
+.desk-plane-band { fill: var(--yellow); stroke: none; }
+.desk-plane-shadow { fill: var(--ink); opacity: .13; }
+.desk-glide { transform: translate(91px, 102px) rotate(-40deg); }
+
+/* A fixed point of contact makes the memo read as taped to the desk. */
+#hero-art .art-note { transform-origin: 48% 5%; }
+.desk-memo-fold {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 16px;
+  height: 13px;
+  background: #a28537;
+  clip-path: polygon(100% 0,100% 100%,0 100%);
+  transform-origin: bottom right;
+}
+.desk-memo-fold::after {
+  content: "";
+  position: absolute;
+  inset: 2px 0 0 2px;
+  clip-path: inherit;
+  background: #f6e3ad;
+}
+#hero-art .art-note::after {
+  content: "";
+  position: absolute;
+  width: 36%;
+  height: 13px;
+  left: 30%;
+  top: -7px;
+  background: #dfd7b6 url("materials/card-stock.webp") center / 170px;
+  background-blend-mode: multiply;
+  opacity: .9;
+  transform: rotate(-5deg);
+  clip-path: polygon(2% 0, 100% 3%, 97% 31%, 100% 64%, 97% 100%, 0 96%, 3% 65%, 0 34%);
+}
+#hero-art[data-breeze-playing] { --desk-play: running; }
+@supports (offset-path: url("#desk-flight-route")) {
+  .desk-glide {
+    transform: none;
+    offset-path: url("#desk-flight-route");
+    offset-anchor: 0px 0px;
+    offset-rotate: auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-motion="on"] .desk-glide {
+      animation: desk-circuit 16s linear infinite;
+      animation-play-state: var(--desk-play, paused);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="on"] #hero-art .art-note {
+    animation: desk-memo 8s ease-in-out infinite;
+    animation-play-state: var(--desk-play, paused);
+  }
+  html[data-motion="on"] .desk-plane {
+    animation: desk-bank 8s ease-in-out infinite;
+    animation-play-state: var(--desk-play, paused);
+  }
+  html[data-motion="on"] .desk-memo-fold {
+    animation: desk-curl 8s ease-in-out infinite;
+    animation-play-state: var(--desk-play, paused);
+  }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  .desk-flight-field { transform: translate(20px, 26px); }
+  .desk-plane, .desk-plane-shadow { scale: 1.4; transform-origin: 0 0; }
+}
+@keyframes desk-circuit {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+@keyframes desk-bank {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(.68) rotate(-4deg); }
+  77% { transform: scaleY(.91) rotate(2deg); }
+}
+@keyframes desk-memo {
+  0%, 42%, 100% { transform: perspective(420px) rotate(10deg) rotateX(0deg); }
+  62% { transform: perspective(420px) rotate(8deg) rotateX(-13deg) skewX(-1deg); }
+  80% { transform: perspective(420px) rotate(10.6deg) rotateX(-3deg); }
+}
+@keyframes desk-curl {
+  0%, 42%, 100% { transform: scale(.68); }
+  62% { transform: scale(1.15); }
+  80% { transform: scale(.82); }
+}

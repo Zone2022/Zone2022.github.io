@@ -9,6 +9,12 @@ assert.equal(new Set(index).size,index.length,'Duplicate document URLs');
 async function exists(url){const file=path.resolve(root,'.'+decodeURIComponent(url));assert(file.startsWith(root+path.sep),'Asset path escapes build');await access(file);return file;}
 for(const url of index){assert(url.startsWith('/notes/')&&url.endsWith('.md'));const md=await readFile(await exists(url),'utf8');for(const match of md.matchAll(/!?\[[^\]]*\]\(([^\s)]+)\)/g)){const target=new URL(match[1],'https://preview.example'+url);if(target.origin==='https://preview.example')await exists(target.pathname);}}
 const html=await read('index.html');
+assert.match(html, /id="chat-dialog"[^>]*data-endpoint="[^"]*"/);
+assert(!html.includes('site.chat_endpoint'), 'Chat relay configuration was not rendered');
+await assert.rejects(access(path.join(root, '_chat')), {code:'ENOENT'});
+for (const asset of [html, await read('assets/chat.js')]) {
+  assert(!/sk-[a-z\d]{24,}/i.test(asset), 'Private credential in public chat assets');
+}
 const catalog = JSON.parse(await read('archive-index.json'));
 const searchable = JSON.parse(await read('archive-search.json'));
 for (const rows of [catalog, searchable]) {

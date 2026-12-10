@@ -4,3 +4,5 @@ _site/
 .taste-skill/
 .preview/
 node_modules/
+_chat/.dev.vars
+_chat/.wrangler/

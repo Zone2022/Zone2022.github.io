@@ -15,5 +15,6 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
       - run: bundle exec jekyll build --safe
-      - run: node --check assets/app.js && node --check assets/scene.js && node --check assets/title-lens.js && node --check assets/entrance.js && node --check assets/journey.js
+      - run: node --check assets/app.js && node --check assets/scene.js && node --check assets/title-lens.js && node --check assets/entrance.js && node --check assets/journey.js && node --check assets/desk-breeze.js && node --check assets/chat.js
       - run: node scripts/check-build.mjs
+      - run: node --test _chat/worker.test.mjs
