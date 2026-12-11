@@ -49,7 +49,8 @@ export default {
     }
     try {
       const upstream = await fetch(provider, {
-        method:"POST", signal:request.signal, redirect:"error",
+        // The Worker runtime accepts manual redirects. Reject 3xx below without forwarding credentials.
+        method:"POST", signal:request.signal, redirect:"manual",
         headers:{"Content-Type":"application/json", Authorization:"Bearer " + env.DEEPSEEK_API_KEY},
         body:JSON.stringify({model:"deepseek-flash", stream:true, max_tokens:1536, thinking:{type:"disabled"},
           messages:[{role:"system", content:system}, ...messages]}),

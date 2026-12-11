@@ -1,7 +1,7 @@
 plugins:
   - jekyll-optional-front-matter
 # Public URL of the deployed chat relay. Local previews use the loopback relay.
-chat_endpoint: ""
+chat_endpoint: "https://lynn-notebook-chat.lynn-notes-2022.workers.dev/api/chat"
 whitelist:
   - jekyll-optional-front-matter
 kramdown:

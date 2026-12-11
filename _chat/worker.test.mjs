@@ -35,3 +35,12 @@ test("adds private configuration server-side and passes through the SSE stream",
   assert.equal(response.headers.has("X-Internal"),false);
   assert.equal(await response.text(),stream);
 });
+test("keeps the API key on the provider host and rejects redirects", async t => {
+  const upstream = t.mock.method(globalThis, "fetch", async () =>
+    Response.redirect("https://other.example/", 307));
+  const response = await worker.fetch(post({messages}), env);
+  assert.equal(upstream.mock.callCount(), 1);
+  assert.equal(upstream.mock.calls[0].arguments[1].redirect, "manual");
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("Location"), null);
+});

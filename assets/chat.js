@@ -5,7 +5,7 @@
   const scroll = $("chat-scroll"), messages = $("chat-messages");
   if (!dialog || typeof dialog.showModal !== "function") return;
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const endpoint = dialog.dataset.endpoint || (local ? "http://127.0.0.1:8787/api/chat" : "");
+  const endpoint = local ? "http://127.0.0.1:8787/api/chat" : dialog.dataset.endpoint;
   const history = [];
   const quiet = () => document.documentElement.dataset.motion === "off" ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
